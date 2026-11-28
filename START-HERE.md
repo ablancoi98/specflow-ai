@@ -1,0 +1,11 @@
+# SpecFlow AI v2 — empieza aquí
+Este kit sustituye al anterior; contiene instrucciones, no una aplicación implementada.
+1. Crea el repositorio público vacío `specflow-ai` y clónalo: `git clone https://github.com/TU-USUARIO/specflow-ai.git` y `cd specflow-ai`.
+2. Comprueba `node -v` (preferimos Node 24 LTS) y `npm -v`. Desde el repositorio vacío ejecuta `npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --use-npm --import-alias "@/*"`. Si ya tienes Next.js, no repitas. Conserva las instrucciones de Next.js si genera AGENTS.md: intégralas en el archivo del kit, sin perder la separación de roles.
+3. Copia el contenido del ZIP a la raíz (incluida `.codex`); no copies una carpeta contenedora. Revisa `.gitignore` existente y añade las reglas de `docs/GITIGNORE.md`; no lo sobrescribas. Comprueba `git status --short` y `Get-ChildItem -Force .codex` en PowerShell.
+4. Abre `code .`, inicia una sesión nueva de Codex con el repo como raíz y confía en el proyecto si te lo solicita. Usa tu cuenta ChatGPT, no una API de pago. Si la extensión no ofrece subagentes personalizados, actualiza Codex CLI (`npm install -g @openai/codex`), ejecuta `codex --version` y `codex` desde la raíz. No desactives el sandbox ni concedas permisos globales.
+5. Pega `prompts/00-preflight.md`. Debe aparecer actividad real de los dos subagentes, sin cambios de código. Si no aparecen, detente y corrige la configuración.
+6. Pega `prompts/T01.md`. Revisa el informe y los cambios antes de hacer commit. Continúa con un prompt por fase, T02 a T10. Si una fase queda BLOCKED, resuelve el bloqueo antes de avanzar. Puedes reiniciar sesión entre fases: el backlog y los informes conservan el contexto.
+7. En T02 crea Supabase Free y copia `.env.example` a `.env.local` (PowerShell: `Copy-Item .env.example .env.local`); rellena solo en local. Sigue `docs/DEPLOYMENT.md` para migraciones, usuarios y publicación. No pegues secretos en chats ni informes.
+8. No subas credenciales, no inventes informes y no entregues hasta verificar la URL de producción en incógnito. Sigue `docs/DELIVERY.md`.
+Los MD, TOML, prompts y specs sí deben estar en GitHub. No se necesita una API de IA dentro del producto.

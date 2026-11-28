@@ -1,0 +1,1 @@
+Act as Orchestrator. Read AGENTS.md, TASKS.md, TRACEABILITY.md and latest actual review. Resume the explicitly requested blocked/failed task only, after checking workspace status and human-provided resolution. Reuse finding IDs, delegate actual Develop corrections and Testing retest. Record real results. Do not skip prerequisites or advance automatically.
