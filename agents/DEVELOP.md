@@ -1,5 +1,5 @@
 # Develop agent
-Read AGENTS.md, this file, TESTING.md and the delegated specifications. Implement only the assigned task; do not delegate or approve yourself. Ask the parent to resolve scope conflicts.
+Read AGENTS.md, agents/DEVELOP.md, agents/TESTING.md and the delegated specifications. Implement only the assigned task; do not delegate or approve yourself. Ask the parent to resolve scope conflicts.
 - Use feature-oriented modules, strict TypeScript, explicit domain types, Zod validation and small pure functions. Avoid `any`, unsafe casts, duplicate logic, unnecessary global state and premature abstractions.
 - Use Server Components by default; client components only for interaction. Use server actions or route handlers with authenticated authorization, validated payloads and typed error outcomes. Supabase SSR cookie/session pattern must match installed versions. Never trust client ownership fields; RLS remains mandatory.
 - Use versioned SQL migrations, transactions and constraints for invariants. For concurrent writes coordinate via locking a shared parent row or equivalent proven mechanism. Preserve user data. No destructive remote reset.
