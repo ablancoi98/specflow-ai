@@ -57,3 +57,6 @@ next-env.d.ts
 /.codex/auth.json
 /.codex/sessions/
 /.codex/logs/
+
+# Local development tool caches
+/.local-tools/
