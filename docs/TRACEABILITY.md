@@ -1,6 +1,18 @@
 # Traceability
 Test IDs below are planned, not implemented. Add actual file/test names and review links after verification.
 
+## T01 verified acceptance
+
+| Acceptance | Evidence | Status |
+|---|---|---|
+| Foundation smoke and accessible shell | `tests/e2e/foundation.spec.ts`; GitHub Actions browser job 142617542531 | PASS |
+| Lint, typecheck, formatting, unit/component tests, coverage and build | GitHub Actions quality job 142617209628 | PASS |
+| Reproducible install | `npm ci` in quality and browser jobs | PASS |
+| Browser installation and E2E smoke | `npx playwright install --with-deps chromium`; 1/1 Playwright test passed | PASS |
+| Database gate | N/A until T02 | N/A |
+
+Review: `docs/reviews/T01.md`; commit `a4da39f3311c2cd48bd1ec14f415748453b737dc`.
+
 | Requirement | Phase | Planned test | Status |
 |---|---|---|---|
 | RF-01 | T02 | AUTH-01 | PENDING |

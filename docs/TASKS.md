@@ -2,11 +2,11 @@
 All tasks initially PENDING. Orchestrator updates only after actual independent review.
 
 ## T01 — Foundation
-Status: PENDING
+Status: COMPLETE (independent PASS)
 Prerequisite: None
 Scope: Establish Next.js foundation, versions, scripts, CI, test harness, shared UI shell and smoke tests. Verify real agents preflight.
 Acceptance: Foundation smoke, lint/typecheck/test/build, browser smoke; DB N/A.
-Evidence: docs/reviews/T01.md (not created yet)
+Evidence: docs/reviews/T01.md
 
 ## T02 — Authentication and database
 Status: PENDING
