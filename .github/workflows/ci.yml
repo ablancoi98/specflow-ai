@@ -6,7 +6,7 @@ on:
 permissions: { contents: read }
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       PLAYWRIGHT_BROWSERS_PATH: 0
@@ -21,7 +21,7 @@ jobs:
       - run: npm run test:coverage
       - run: npm run build
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       PLAYWRIGHT_BROWSERS_PATH: 0
