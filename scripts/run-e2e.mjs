@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import process from "node:process";
 import { getE2EPort } from "./e2e-port.mjs";
 
@@ -8,6 +8,13 @@ const baseUrl = `http://${host}:${port}`;
 const node = process.execPath;
 const nextCli = "node_modules/next/dist/bin/next";
 const playwrightCli = "node_modules/playwright/cli.js";
+
+function prepareFixtures() {
+  execFileSync(node, ["scripts/test-db.mjs"], {
+    stdio: "inherit",
+    env: { ...process.env },
+  });
+}
 
 function start(command, args) {
   return spawn(node, [command, ...args], {
@@ -77,6 +84,19 @@ async function shutdown() {
   await stop(server);
 }
 
+function waitForExit(child) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (code) => {
+      if (settled) return;
+      settled = true;
+      resolve(typeof code === "number" ? code : 1);
+    };
+    child.once("error", () => finish(1));
+    child.once("exit", (code, signal) => finish(code ?? (signal ? 1 : 1)));
+  });
+}
+
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, async () => {
     await shutdown();
@@ -86,15 +106,14 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 let exitCode = 1;
 try {
+  prepareFixtures();
   server = start(nextCli, ["dev", "--hostname", host]);
   await waitForServer();
   const runner = start(playwrightCli, ["test"]);
-  exitCode = await new Promise((resolve) => {
-    runner.once("error", () => resolve(1));
-    runner.once("exit", (code, signal) => resolve(code ?? (signal ? 1 : 0)));
-  });
+  exitCode = await waitForExit(runner);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
+  exitCode = 1;
 } finally {
   await shutdown();
 }
