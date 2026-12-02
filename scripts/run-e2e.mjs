@@ -109,7 +109,8 @@ try {
   prepareFixtures();
   server = start(nextCli, ["dev", "--hostname", host]);
   await waitForServer();
-  const runner = start(playwrightCli, ["test"]);
+  const workerArgs = process.env.E2E_WORKERS ? ["--workers", process.env.E2E_WORKERS] : [];
+  const runner = start(playwrightCli, ["test", ...workerArgs]);
   exitCode = await waitForExit(runner);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

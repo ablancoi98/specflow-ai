@@ -93,14 +93,23 @@ try {
     throw new Error(
       `Ownership assertion failed: expected ${signedA.data.user.id}, got ${ownerRead.data?.owner_id ?? ownerRead.error?.message ?? "no row"}.`,
     );
-  if (anonRead.data?.length || bRead.data?.length || bUpdate.data?.length || bDelete.data?.length)
+  if (
+    anonRead.error ||
+    bRead.error ||
+    bUpdate.error ||
+    bDelete.error ||
+    anonRead.data?.length ||
+    bRead.data?.length ||
+    bUpdate.data?.length ||
+    bDelete.data?.length
+  )
     throw new Error("RLS isolation assertion failed: anonymous or user B accessed user A data.");
   console.log(
     "Local Supabase isolation checks passed: anonymous and user B were denied read/update/delete access to user A project.",
   );
 } catch (error) {
   console.error(
-    "Local Supabase checks unavailable. Start Docker and run `npx supabase start` first; no hosted project was contacted.",
+    "Local Supabase checks unavailable: the local Supabase command could not complete. Verify Docker Desktop access and run `npx supabase start`; no hosted project was contacted.",
   );
   if (error instanceof Error) console.error(error.message);
   process.exit(error?.status ?? 1);
