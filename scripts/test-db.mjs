@@ -78,11 +78,12 @@ try {
       `User A fixture insert failed for authenticated ID ${signedA.data.user.id}: ${inserted.error?.message ?? "unknown error"}`,
     );
   const projectId = inserted.data.id;
+  const originalProjectName = "Isolation fixture";
   const [anonRead, bRead, bUpdate, bDelete] = await Promise.all([
     anonymous.from("projects").select("id").eq("id", projectId),
     userB.from("projects").select("id").eq("id", projectId),
-    userB.from("projects").update({ name: "tampered" }).eq("id", projectId),
-    userB.from("projects").delete().eq("id", projectId),
+    userB.from("projects").update({ name: "tampered" }).eq("id", projectId).select("id"),
+    userB.from("projects").delete().eq("id", projectId).select("id"),
   ]);
   const ownerRead = await userA
     .from("projects")
@@ -93,17 +94,25 @@ try {
     throw new Error(
       `Ownership assertion failed: expected ${signedA.data.user.id}, got ${ownerRead.data?.owner_id ?? ownerRead.error?.message ?? "no row"}.`,
     );
-  if (
-    anonRead.error ||
-    bRead.error ||
-    bUpdate.error ||
-    bDelete.error ||
-    anonRead.data?.length ||
-    bRead.data?.length ||
-    bUpdate.data?.length ||
-    bDelete.data?.length
-  )
-    throw new Error("RLS isolation assertion failed: anonymous or user B accessed user A data.");
+  const assertIsolated = (label, result) => {
+    if (result.error) {
+      const expectedRlsDenial = result.error.code === "42501";
+      if (!expectedRlsDenial)
+        throw new Error(`RLS isolation check failed for ${label}: ${result.error.message}`);
+      return;
+    }
+    if (result.data?.length)
+      throw new Error(`RLS isolation assertion failed: ${label} returned or changed user A data.`);
+  };
+  assertIsolated("anonymous read", anonRead);
+  assertIsolated("user B read", bRead);
+  assertIsolated("user B update", bUpdate);
+  assertIsolated("user B delete", bDelete);
+  const intact = await userA.from("projects").select("id, name").eq("id", projectId).single();
+  if (intact.error || intact.data?.id !== projectId || intact.data.name !== originalProjectName)
+    throw new Error(
+      `RLS isolation assertion failed: user A project was modified or deleted (${intact.error?.message ?? intact.data?.name ?? "missing row"}).`,
+    );
   console.log(
     "Local Supabase isolation checks passed: anonymous and user B were denied read/update/delete access to user A project.",
   );

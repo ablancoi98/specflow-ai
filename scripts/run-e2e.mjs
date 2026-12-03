@@ -1,4 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
+import net from "node:net";
+import path from "node:path";
 import process from "node:process";
 import { getE2EPort } from "./e2e-port.mjs";
 
@@ -8,56 +10,114 @@ const baseUrl = `http://${host}:${port}`;
 const node = process.execPath;
 const nextCli = "node_modules/next/dist/bin/next";
 const playwrightCli = "node_modules/playwright/cli.js";
+const supabaseCommand = path.join(
+  process.cwd(),
+  "node_modules",
+  "supabase",
+  "bin",
+  process.platform === "win32" ? "supabase.exe" : "supabase",
+);
 
-function prepareFixtures() {
+function localSupabaseEnvironment() {
+  const status = JSON.parse(
+    execFileSync(supabaseCommand, ["status", "-o", "json"], { encoding: "utf8" }),
+  );
+
+  const url = status.API_URL;
+  const publishableKey = status.PUBLISHABLE_KEY || status.ANON_KEY;
+  const anonKey = status.ANON_KEY || status.PUBLISHABLE_KEY;
+
+  if (!url || !publishableKey) {
+    throw new Error("Local Supabase status did not provide API_URL or a public key.");
+  }
+
+  const parsedUrl = new URL(url);
+
+  if (parsedUrl.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(parsedUrl.hostname)) {
+    throw new Error("Refusing non-local Supabase API endpoint for E2E.");
+  }
+
+  return {
+    NEXT_PUBLIC_SUPABASE_URL: url,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey,
+  };
+}
+
+function prepareFixtures(env) {
   execFileSync(node, ["scripts/test-db.mjs"], {
     stdio: "inherit",
-    env: { ...process.env },
+    env: { ...process.env, ...env },
   });
 }
 
-function start(command, args) {
+function prepareBuild(env) {
+  execFileSync(node, [nextCli, "build"], {
+    stdio: "inherit",
+    env: { ...process.env, ...env },
+  });
+}
+
+function start(command, args, env = {}) {
   return spawn(node, [command, ...args], {
     stdio: "inherit",
-    env: { ...process.env, HOSTNAME: host, PORT: port },
+    env: { ...process.env, ...env, HOSTNAME: host, PORT: port },
     detached: process.platform !== "win32",
   });
 }
 
-function stop(child) {
-  if (!child || child.exitCode !== null) return Promise.resolve();
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolve();
+function waitForPortFree(timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise((resolve, reject) => {
+    const probe = () => {
+      const socket = net.createConnection({ host, port });
+      socket.once("connect", () => {
+        socket.destroy();
+        if (Date.now() >= deadline) reject(new Error(`Port ${port} is still in use`));
+        else setTimeout(probe, 100).unref();
+      });
+      socket.once("error", (error) => {
+        socket.destroy();
+        if (error.code === "ECONNREFUSED") resolve();
+        else if (Date.now() >= deadline) reject(error);
+        else setTimeout(probe, 100).unref();
+      });
     };
-    child.once("exit", finish);
-    setTimeout(finish, 5000).unref();
-    if (process.platform === "win32") {
-      child.kill();
-      spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+    probe();
+  });
+}
+
+async function stop(child) {
+  if (!child || child.exitCode !== null) return;
+  const exited = new Promise((resolve) => child.once("exit", resolve));
+  if (process.platform === "win32") {
+    child.kill();
+    await new Promise((resolve) => {
+      const killer = spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
         stdio: "ignore",
         windowsHide: true,
-      }).once("error", finish);
-    } else {
-      try {
-        process.kill(-child.pid, "SIGTERM");
-      } catch {
-        child.kill("SIGTERM");
-      }
-      setTimeout(() => {
-        if (child.exitCode === null) {
-          try {
-            process.kill(-child.pid, "SIGKILL");
-          } catch {
-            child.kill("SIGKILL");
-          }
-        }
-      }, 2000).unref();
+      });
+      killer.once("error", resolve);
+      killer.once("exit", resolve);
+    });
+  } else {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {
+      child.kill("SIGTERM");
     }
-  });
+    setTimeout(() => {
+      if (child.exitCode === null) {
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {
+          child.kill("SIGKILL");
+        }
+      }
+    }, 2000).unref();
+  }
+  await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
+  await waitForPortFree();
 }
 
 async function waitForServer(timeoutMs = 30000) {
@@ -74,6 +134,15 @@ async function waitForServer(timeoutMs = 30000) {
     }
   }
   throw new Error(`Timed out waiting for ${baseUrl}`);
+}
+
+async function warmRoutes() {
+  for (const route of ["/", "/login", "/dashboard"]) {
+    const response = await fetch(`${baseUrl}${route}`, { redirect: "manual" });
+    if (response.status < 200 || response.status >= 500)
+      throw new Error(`Next route warmup failed for ${route}: HTTP ${response.status}`);
+    await response.text();
+  }
 }
 
 let server;
@@ -106,9 +175,12 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 let exitCode = 1;
 try {
-  prepareFixtures();
-  server = start(nextCli, ["dev", "--hostname", host]);
+  const supabaseEnvironment = localSupabaseEnvironment();
+  prepareFixtures(supabaseEnvironment);
+  prepareBuild(supabaseEnvironment);
+  server = start(nextCli, ["start", "--hostname", host], supabaseEnvironment);
   await waitForServer();
+  await warmRoutes();
   const workerArgs = process.env.E2E_WORKERS ? ["--workers", process.env.E2E_WORKERS] : [];
   const runner = start(playwrightCli, ["test", ...workerArgs]);
   exitCode = await waitForExit(runner);
