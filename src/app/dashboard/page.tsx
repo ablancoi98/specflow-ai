@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/features/auth/actions";
+import Link from "next/link";
 
 export const instant = false;
 
@@ -28,6 +29,12 @@ export default async function DashboardPage() {
           </button>
         </form>
       </div>
+      <Link
+        href="/projects"
+        className="mt-10 inline-block rounded-md bg-indigo-600 px-4 py-2 font-medium text-white"
+      >
+        Projects
+      </Link>
     </main>
   );
 }
