@@ -16,11 +16,11 @@ Acceptance: RF-01, BR-001, BR-009; direct cross-user/anon tests.
 Evidence: docs/reviews/T02.md; commit `6a0d140764ca9f908175348d14bcaa9dc38901aa`; GitHub Actions workflow `47151660426`
 
 ## T03 — Projects
-Status: PENDING
+Status: COMPLETE (independent PASS)
 Prerequisite: T02
 Scope: Implement project CRUD, client label, search/filter, deletion confirmation and persistence.
 Acceptance: RF-02, BR-001, BR-009; two-user CRUD and reload.
-Evidence: docs/reviews/T03.md (not created yet)
+Evidence: docs/reviews/T03.md; commit `a1a1d5f0a1ed5d21a6d134a309f1f89bea2f47a0`; GitHub Actions workflow `47176253606`
 
 ## T04 — Specifications
 Status: PENDING
