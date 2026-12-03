@@ -9,11 +9,11 @@ Acceptance: Foundation smoke, lint/typecheck/test/build, browser smoke; DB N/A.
 Evidence: docs/reviews/T01.md
 
 ## T02 — Authentication and database
-Status: PENDING
+Status: COMPLETE (independent PASS)
 Prerequisite: T01
 Scope: Create versioned schema for core entities, RLS, SSR login/logout, route protection and isolated test users; additional feature tables may arrive later.
 Acceptance: RF-01, BR-001, BR-009; direct cross-user/anon tests.
-Evidence: docs/reviews/T02.md (not created yet)
+Evidence: docs/reviews/T02.md; commit `6a0d140764ca9f908175348d14bcaa9dc38901aa`; GitHub Actions workflow `47151660426`
 
 ## T03 — Projects
 Status: PENDING

@@ -32,4 +32,20 @@ jobs:
         with: { node-version: 24.22.3, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: npx supabase start
       - run: npm run test:e2e
+      - if: always()
+        run: npx supabase stop
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24.22.3, cache: npm }
+      - run: npm ci
+      - run: npx supabase start
+      - run: npm run test:db
+      - if: always()
+        run: npx supabase stop
