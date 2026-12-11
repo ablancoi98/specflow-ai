@@ -1,14 +1,16 @@
 import type { ProjectInput } from "./schemas";
+import { MutationForm } from "@/components/mutation-form";
+import type { MutationResult } from "@/components/notifications";
 
 type Props = {
-  action: (data: FormData) => void | Promise<void>;
+  action: (data: FormData) => Promise<MutationResult | void>;
   project?: Partial<ProjectInput> & { id?: string };
   submitLabel: string;
 };
 
 export function ProjectForm({ action, project, submitLabel }: Props) {
   return (
-    <form
+    <MutationForm
       action={action}
       className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
     >
@@ -72,6 +74,6 @@ export function ProjectForm({ action, project, submitLabel }: Props) {
       >
         {submitLabel}
       </button>
-    </form>
+    </MutationForm>
   );
 }

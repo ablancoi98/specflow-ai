@@ -87,6 +87,25 @@ function waitForPortFree(timeoutMs = 5000) {
   });
 }
 
+async function assertPortAvailable() {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host, port });
+    socket.once("connect", () => {
+      socket.destroy();
+      reject(
+        new Error(
+          `E2E port ${port} is already in use; refusing to run against an unrelated server.`,
+        ),
+      );
+    });
+    socket.once("error", (error) => {
+      socket.destroy();
+      if (error.code === "ECONNREFUSED") resolve();
+      else reject(error);
+    });
+  });
+}
+
 async function stop(child) {
   if (!child || child.exitCode !== null) return;
   const exited = new Promise((resolve) => child.once("exit", resolve));
@@ -175,6 +194,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 let exitCode = 1;
 try {
+  await assertPortAvailable();
   const supabaseEnvironment = localSupabaseEnvironment();
   prepareFixtures(supabaseEnvironment);
   prepareBuild(supabaseEnvironment);

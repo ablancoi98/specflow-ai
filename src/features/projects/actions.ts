@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { parseProjectId, parseProjectInput } from "./schemas";
+import type { MutationResult } from "@/components/notifications";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -35,8 +36,17 @@ export async function createProject(formData: FormData) {
 
 export async function updateProject(formData: FormData) {
   const { supabase } = await requireUser();
-  const id = parseProjectId(formData);
-  const input = parseProjectInput(formData);
+  let id: string;
+  let input;
+  try {
+    id = parseProjectId(formData);
+    input = parseProjectInput(formData);
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "Please check the submitted values.",
+    } satisfies MutationResult;
+  }
   const { error } = await supabase
     .from("projects")
     .update({
@@ -46,10 +56,8 @@ export async function updateProject(formData: FormData) {
       status: input.status,
     })
     .eq("id", id);
-  if (error) throw new Error("Unable to update project.");
-  revalidatePath("/projects");
-  revalidatePath(`/projects/${id}`);
-  redirect(`/projects/${id}?saved=1`);
+  if (error) return { ok: false, message: "Unable to update project." } satisfies MutationResult;
+  return { ok: true, message: "Project saved successfully." } satisfies MutationResult;
 }
 
 export async function deleteProject(formData: FormData) {
