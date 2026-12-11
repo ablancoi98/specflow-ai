@@ -113,6 +113,220 @@ try {
     throw new Error(
       `RLS isolation assertion failed: user A project was modified or deleted (${intact.error?.message ?? intact.data?.name ?? "missing row"}).`,
     );
+
+  const createdSpec = await userA
+    .from("specifications")
+    .insert({ project_id: projectId, title: "T04 specification fixture" })
+    .select("id")
+    .single();
+  if (createdSpec.error || !createdSpec.data)
+    throw new Error(
+      `Specification CRUD fixture failed: ${createdSpec.error?.message ?? "missing row"}`,
+    );
+  const specificationId = createdSpec.data.id;
+  const emptySpec = await userA
+    .from("specifications")
+    .insert({ project_id: projectId, title: "T04 empty completion fixture" })
+    .select("id")
+    .single();
+  if (emptySpec.error || !emptySpec.data)
+    throw new Error(
+      `Empty specification fixture failed: ${emptySpec.error?.message ?? "missing row"}`,
+    );
+  const zeroCompletion = await userA
+    .from("specifications")
+    .update({ status: "completed" })
+    .eq("id", emptySpec.data.id)
+    .select("id");
+  if (!zeroCompletion.error) throw new Error("Completion without criteria unexpectedly succeeded.");
+  const removeEmptySpec = await userA.from("specifications").delete().eq("id", emptySpec.data.id);
+  if (removeEmptySpec.error)
+    throw new Error(`Empty specification cleanup failed: ${removeEmptySpec.error.message}`);
+  const criterion = await userA
+    .from("acceptance_criteria")
+    .insert({ specification_id: specificationId, description: "Synthetic criterion" })
+    .select("id")
+    .single();
+  if (criterion.error || !criterion.data)
+    throw new Error(`Criterion CRUD fixture failed: ${criterion.error?.message ?? "missing row"}`);
+  const uncheckedCompletion = await userA
+    .from("specifications")
+    .update({ status: "completed" })
+    .eq("id", specificationId)
+    .select("id");
+  if (!uncheckedCompletion.error)
+    throw new Error("Completion with an unchecked criterion unexpectedly succeeded.");
+  const unfinishedTask = await userA
+    .from("tasks")
+    .insert({ specification_id: specificationId, title: "Synthetic unfinished task" })
+    .select("id")
+    .single();
+  if (unfinishedTask.error || !unfinishedTask.data)
+    throw new Error(
+      `Task invariant fixture failed: ${unfinishedTask.error?.message ?? "missing row"}`,
+    );
+  const checked = await userA
+    .from("acceptance_criteria")
+    .update({ is_checked: true })
+    .eq("id", criterion.data.id);
+  if (checked.error) throw new Error(`Criterion persistence failed: ${checked.error.message}`);
+  const unfinishedCompletion = await userA
+    .from("specifications")
+    .update({ status: "completed" })
+    .eq("id", specificationId)
+    .select("id");
+  if (!unfinishedCompletion.error)
+    throw new Error("Completion with unfinished task unexpectedly succeeded.");
+  const finished = await userA
+    .from("tasks")
+    .update({ status: "done" })
+    .eq("id", unfinishedTask.data.id);
+  if (finished.error) throw new Error(`Task completion fixture failed: ${finished.error.message}`);
+  const [raceCompletion, raceChild] = await Promise.all([
+    userA
+      .from("specifications")
+      .update({ status: "completed" })
+      .eq("id", specificationId)
+      .select("id"),
+    userA
+      .from("acceptance_criteria")
+      .insert({ specification_id: specificationId, description: "Concurrent child" })
+      .select("id"),
+  ]);
+  if (!raceCompletion.error && !raceChild.error)
+    throw new Error("Completion/child race allowed both conflicting writes.");
+  if (!raceCompletion.error)
+    await userA.from("specifications").update({ status: "in_progress" }).eq("id", specificationId);
+  if (!raceChild.error)
+    await userA.from("acceptance_criteria").delete().eq("id", raceChild.data?.[0]?.id);
+  const completed = await userA
+    .from("specifications")
+    .update({ status: "completed" })
+    .eq("id", specificationId)
+    .select("id")
+    .single();
+  if (completed.error || !completed.data)
+    throw new Error(`Valid completion failed: ${completed.error?.message ?? "missing row"}`);
+  const childByOwner = await userA
+    .from("acceptance_criteria")
+    .insert({ specification_id: specificationId, description: "Should be rejected" });
+  if (!childByOwner.error) throw new Error("Completed-spec child mutation unexpectedly succeeded.");
+  const childUpdateByOwner = await userA
+    .from("acceptance_criteria")
+    .update({ description: "Tampered" })
+    .eq("id", criterion.data.id)
+    .select("id");
+  if (!childUpdateByOwner.error)
+    throw new Error("Completed-spec child update unexpectedly succeeded.");
+  const childDeleteByOwner = await userA
+    .from("acceptance_criteria")
+    .delete()
+    .eq("id", criterion.data.id)
+    .select("id");
+  if (!childDeleteByOwner.error)
+    throw new Error("Completed-spec child delete unexpectedly succeeded.");
+  const specByOtherUser = await userB.from("specifications").select("id").eq("id", specificationId);
+  if (!specByOtherUser.error && specByOtherUser.data?.length)
+    throw new Error("Cross-user specification read unexpectedly succeeded.");
+  const specUpdateByOtherUser = await userB
+    .from("specifications")
+    .update({ title: "Tampered" })
+    .eq("id", specificationId)
+    .select("id");
+  if (!specUpdateByOtherUser.error && specUpdateByOtherUser.data?.length)
+    throw new Error("Cross-user specification update unexpectedly succeeded.");
+  const specDeleteByOtherUser = await userB
+    .from("specifications")
+    .delete()
+    .eq("id", specificationId)
+    .select("id");
+  if (!specDeleteByOtherUser.error && specDeleteByOtherUser.data?.length)
+    throw new Error("Cross-user specification delete unexpectedly succeeded.");
+  const criterionByOtherUser = await userB
+    .from("acceptance_criteria")
+    .select("id")
+    .eq("id", criterion.data.id);
+  if (!criterionByOtherUser.error && criterionByOtherUser.data?.length)
+    throw new Error("Cross-user criterion read unexpectedly succeeded.");
+  const criterionUpdateByOtherUser = await userB
+    .from("acceptance_criteria")
+    .update({ description: "Tampered" })
+    .eq("id", criterion.data.id)
+    .select("id");
+  if (!criterionUpdateByOtherUser.error && criterionUpdateByOtherUser.data?.length)
+    throw new Error("Cross-user criterion update unexpectedly succeeded.");
+  const criterionDeleteByOtherUser = await userB
+    .from("acceptance_criteria")
+    .delete()
+    .eq("id", criterion.data.id)
+    .select("id");
+  if (!criterionDeleteByOtherUser.error && criterionDeleteByOtherUser.data?.length)
+    throw new Error("Cross-user criterion delete unexpectedly succeeded.");
+  const [anonSpec, anonCriterion] = await Promise.all([
+    anonymous.from("specifications").select("id").eq("id", specificationId),
+    anonymous.from("acceptance_criteria").select("id").eq("id", criterion.data.id),
+  ]);
+  if (
+    (!anonSpec.error && anonSpec.data?.length) ||
+    (!anonCriterion.error && anonCriterion.data?.length)
+  )
+    throw new Error("Anonymous specification or criterion read unexpectedly succeeded.");
+  const childByOtherUser = await userB
+    .from("acceptance_criteria")
+    .insert({ specification_id: specificationId, description: "Cross-user bypass" });
+  if (!childByOtherUser.error) throw new Error("Cross-user child mutation unexpectedly succeeded.");
+  const reopened = await userA
+    .from("specifications")
+    .update({ status: "in_progress" })
+    .eq("id", specificationId)
+    .select("id")
+    .single();
+  if (reopened.error || !reopened.data)
+    throw new Error(`Explicit reopen failed: ${reopened.error?.message ?? "missing row"}`);
+  const cascadeSpec = await userA
+    .from("specifications")
+    .insert({ project_id: projectId, title: "T04 completed cascade fixture" })
+    .select("id")
+    .single();
+  if (cascadeSpec.error || !cascadeSpec.data)
+    throw new Error(
+      `Completed cascade specification fixture failed: ${cascadeSpec.error?.message ?? "missing row"}`,
+    );
+  const cascadeCriterion = await userA
+    .from("acceptance_criteria")
+    .insert({
+      specification_id: cascadeSpec.data.id,
+      description: "Cascade criterion",
+      is_checked: true,
+    })
+    .select("id")
+    .single();
+  if (cascadeCriterion.error || !cascadeCriterion.data)
+    throw new Error(
+      `Completed cascade criterion fixture failed: ${cascadeCriterion.error?.message ?? "missing row"}`,
+    );
+  const cascadeCompletion = await userA
+    .from("specifications")
+    .update({ status: "completed" })
+    .eq("id", cascadeSpec.data.id)
+    .select("id")
+    .single();
+  if (cascadeCompletion.error || !cascadeCompletion.data)
+    throw new Error(
+      `Completed cascade fixture completion failed: ${cascadeCompletion.error?.message ?? "missing row"}`,
+    );
+  const directCompletedDelete = await userA
+    .from("specifications")
+    .delete()
+    .eq("id", cascadeSpec.data.id)
+    .select("id");
+  if (!directCompletedDelete.error)
+    throw new Error("Direct completed specification delete unexpectedly succeeded.");
+  const cascade = await userA.from("projects").delete().eq("id", projectId).select("id");
+  if (cascade.error) throw new Error(`Project cascade failed: ${cascade.error.message}`);
+  const orphan = await userA.from("specifications").select("id").eq("id", specificationId);
+  if (orphan.error || orphan.data?.length)
+    throw new Error("Project cascade left specification data behind.");
   console.log(
     "Local Supabase isolation checks passed: anonymous and user B were denied read/update/delete access to user A project.",
   );
